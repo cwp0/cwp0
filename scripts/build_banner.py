@@ -140,37 +140,61 @@ def turbine(cx, hub_y, blade, share, rng):
     return pole + rotor + beacon
 
 
-def aurora(left, right, share, rng):
-    """A curtain of northern lights above one month; busier = taller & brighter."""
-    left, right = left - 6, right + 6
-    w = right - left
-    top = 168 - 62 * share + rng.uniform(-8, 8)
-    bottom = 262
-    phase = rng.uniform(0, 6.28)
-    n = 8
-    pts = []
-    for i in range(n + 1):
-        x = left + w * i / n
-        y = top + 12 * math.sin(i * 1.7 + phase) + rng.uniform(-10, 10)
-        pts.append(f"{x:.1f},{y:.1f}")
-    shape = f"M{left:.1f},{bottom} L{' L'.join(pts)} L{right:.1f},{bottom} Z"
-    rays = []
-    for _ in range(int(5 + 12 * share)):
-        rx = rng.uniform(left + 2, right - 2)
-        rt = top + rng.uniform(-10, 30)
-        rays.append(
-            f'<line x1="{rx:.1f}" y1="{rt:.1f}" x2="{rx + rng.uniform(-3, 3):.1f}" '
-            f'y2="{bottom - rng.uniform(0, 35):.1f}" '
-            f'stroke="url(#ray)" stroke-width="{rng.uniform(0.8, 2.0):.1f}" '
-            f'opacity="{rng.uniform(0.2, 0.6) * share + 0.05:.2f}"/>'
+def aurora_sky(months, rng):
+    """One continuous meandering curtain; monthly gaussians modulate height/brightness."""
+    p1, p2, p3, p4, p5 = (rng.uniform(0, 6.28) for _ in range(5))
+
+    def share_at(x):
+        return sum(m["share"] * math.exp(-((x - m["c"]) / (m["w"] * 0.62)) ** 2) for m in months)
+
+    def top(x):
+        y = 158 + 20 * math.sin(x / 97 + p1) + 12 * math.sin(x / 41 + p2) + 7 * math.sin(x / 23 + p3)
+        return max(104, y - 55 * share_at(x))
+
+    def bot(x):
+        return 258 + 5 * math.sin(x / 53 + p4) + 3 * math.sin(x / 17 + p5)
+
+    xa, xb, step = 12, 988, 8
+    xs = list(range(xa, xb + 1, step))
+    tops = [(x, top(x) + rng.uniform(-3, 3)) for x in xs]
+    bots = [(x, bot(x) + rng.uniform(-2, 2)) for x in xs]
+    d = (
+        f"M{xa},{bots[0][1]:.1f} L" + " L".join(f"{x},{y:.1f}" for x, y in tops)
+        + f" L{xb},{bots[-1][1]:.1f} L" + " L".join(f"{x},{y:.1f}" for x, y in reversed(bots)) + " Z"
+    )
+    hotspots, rays, pink = [], [], []
+    for m in months:
+        op = 0.15 + 0.45 * m["share"]
+        hotspots.append(
+            f'<ellipse cx="{m["c"]:.1f}" cy="215" rx="{m["w"] * 0.75:.1f}" ry="75" fill="url(#hotspot)" opacity="{op:.2f}">'
+            f'<animate attributeName="opacity" values="{op:.2f};{op * 0.65:.2f};{op:.2f}" '
+            f'dur="{rng.uniform(7, 12):.1f}s" repeatCount="indefinite"/></ellipse>'
         )
+        seg = [(x, y) for x, y in bots if m["left"] <= x <= m["right"]]
+        if seg and m["share"] > 0.25:
+            pink.append(
+                f'<path d="M' + " L".join(f"{x},{y:.1f}" for x, y in seg)
+                + f'" fill="none" stroke="#ff6ec7" stroke-width="1" opacity="{0.22 * m["share"]:.2f}"/>'
+            )
+    for _ in range(170):
+        x = rng.uniform(xa + 2, xb - 2)
+        s = min(1, share_at(x))
+        if rng.random() > 0.35 + 0.65 * s:
+            continue
+        y1 = top(x) + rng.uniform(0, 25)
+        y2 = bot(x) - rng.uniform(0, 30)
+        rays.append(
+            f'<line x1="{x:.1f}" y1="{y1:.1f}" x2="{x + rng.uniform(-2, 2):.1f}" y2="{y2:.1f}" '
+            f'stroke="url(#ray)" stroke-width="{rng.uniform(0.7, 1.9):.1f}" '
+            f'opacity="{(0.15 + 0.5 * s) * rng.uniform(0.5, 1):.2f}"/>'
+        )
+    edge = f'<path d="M' + " L".join(f"{x},{y:.1f}" for x, y in bots) + '" fill="none" stroke="#b8ffe3" stroke-width=".8" opacity=".15"/>'
     return (
-        f'<g opacity="{0.16 + 0.55 * share:.2f}">'
-        f'<animateTransform attributeName="transform" type="translate" '
-        f'values="0 0;{rng.uniform(4, 9):.1f} 0;0 0" dur="{rng.uniform(9, 16):.1f}s" repeatCount="indefinite"/>'
-        f'<path d="{shape}" fill="url(#aurora)"/>'
-        f'{"".join(rays)}'
-        f"</g>"
+        f'<clipPath id="curtain"><path d="{d}"/></clipPath>'
+        f'<g mask="url(#curtainmask)"><animateTransform attributeName="transform" type="translate" values="0 0;6 0;0 0" dur="19s" repeatCount="indefinite"/>'
+        f'<path d="{d}" fill="url(#aurora)"/>'
+        f'<g clip-path="url(#curtain)">{"".join(hotspots)}{"".join(rays)}</g>'
+        f'{edge}{"".join(pink)}</g>'
     )
 
 
@@ -227,7 +251,7 @@ def build(data, today):
             m["c"] += c
             m["w"].add(wi)
     top_month = max(m["c"] for m in months.values()) or 1
-    farm, curtains, labels = [], [], []
+    farm, meta, labels, turbine_xs = [], [], [], []
     for key, m in months.items():
         if len(m["w"]) < 2:
             continue
@@ -236,15 +260,53 @@ def build(data, today):
         mr = random.Random(key)
         share = math.sqrt(m["c"] / top_month)
         width = right - left
-        curtains.append(aurora(left, right, share, mr))
+        meta.append({"c": (left + right) / 2, "w": width, "share": share, "left": left, "right": right})
         n_turb = 1 if width < 55 else (2 if share > 0.45 else 1)
         for i in range(n_turb):
             cx = left + width * (i + 0.5) / n_turb + mr.uniform(-4, 4)
             blade = 9 + 17 * share * mr.uniform(0.75, 1.0)
             hub_y = GROUND - (blade + 14 + 26 * share * mr.uniform(0.7, 1.0))
             farm.append(turbine(cx, hub_y, blade, share, mr))
+            turbine_xs.append(cx)
         mname = date.fromisoformat(key + "-01").strftime("%b")
         labels.append(text(MONO, mname.upper(), (left + right) / 2, GROUND + 22, 10, "#3e4555", "middle", ls=1))
+    curtains = aurora_sky(meta, random.Random(21))
+
+    # collection line: poles + sagging wires from the farm to a small substation
+    turbine_xs.sort()
+    wy = GROUND - 12
+    supports = [turbine_xs[0] - 10] + [(a + b) / 2 for a, b in zip(turbine_xs, turbine_xs[1:])] + [976]
+    grid = []
+    for sx in supports[:-1]:
+        grid.append(f'<line x1="{sx:.1f}" y1="{GROUND}" x2="{sx:.1f}" y2="{wy}" stroke="#22304f" stroke-width="1"/>')
+    for s1, s2 in zip(supports, supports[1:]):
+        grid.append(
+            f'<path d="M{s1:.1f},{wy} Q{(s1 + s2) / 2:.1f},{wy + 4} {s2:.1f},{wy}" '
+            f'fill="none" stroke="#2a3758" stroke-width=".8"/>'
+        )
+    grid.append(
+        f'<line x1="976" y1="{wy}" x2="976" y2="{GROUND - 10}" stroke="#2a3758" stroke-width=".8"/>'
+        f'<rect x="968" y="{GROUND - 10}" width="16" height="10" fill="#0b1020" stroke="#2a3758" stroke-width=".8"/>'
+        f'<circle cx="972" cy="{GROUND - 11}" r="1.2" fill="#55688f"/>'
+        f'<circle cx="980" cy="{GROUND - 11}" r="1.2" fill="#55688f"/>'
+        f'<circle cx="976" cy="{GROUND - 5}" r="1.3" fill="#3ddc97">'
+        f'<animate attributeName="opacity" values="1;.2;1" dur="2s" repeatCount="indefinite"/></circle>'
+    )
+    grid_svg = "".join(grid)
+    labels.append(text(MONO, "GRID", 976, GROUND + 22, 8, "#3e4555", "middle", ls=1))
+
+    # legend: star brightness scale, sampled at 1 / mid / peak commits
+    mid = max(1, round(best / 2))
+    legend = (
+        text(MONO, "commits/day:", 44, 111, 9, FAINT)
+        + f'<circle cx="116" cy="108" r="1.4" fill="#cddcff" opacity=".6"/>'
+        + text(MONO, "1", 124, 111, 9, FAINT)
+        + f'<circle cx="150" cy="108" r="2.4" fill="#ffffff" opacity=".8"/>'
+        + text(MONO, str(mid), 158, 111, 9, FAINT)
+        + f'<circle cx="186" cy="108" r="10" fill="url(#halo)" opacity=".5"/>'
+        + f'<circle cx="186" cy="108" r="3.8" fill="#ffe2b8"/>'
+        + text(MONO, f"{best} = peak", 196, 111, 9, FAINT)
+    )
 
     # stats + moon, fixed centers to avoid font metrics
     phase = moon_phase(today)
@@ -277,8 +339,12 @@ def build(data, today):
     <radialGradient id="moonglow"><stop offset="0" stop-color="#f3ead2" stop-opacity=".18"/><stop offset="1" stop-color="#f3ead2" stop-opacity="0"/></radialGradient>
     <radialGradient id="farmglow" cx=".5" cy="1" r=".7"><stop offset="0" stop-color="#3ddc97" stop-opacity=".1"/><stop offset="1" stop-color="#3ddc97" stop-opacity="0"/></radialGradient>
     <linearGradient id="aurora" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#7aa7ff" stop-opacity="0"/><stop offset=".45" stop-color="#3ddc97" stop-opacity=".28"/>
-      <stop offset=".8" stop-color="#3ddc97" stop-opacity=".45"/><stop offset="1" stop-color="#3ddc97" stop-opacity="0"/></linearGradient>
+      <stop offset="0" stop-color="#d86a9a" stop-opacity="0"/><stop offset=".25" stop-color="#7aa7ff" stop-opacity=".10"/>
+      <stop offset=".55" stop-color="#3ddc97" stop-opacity=".30"/><stop offset=".85" stop-color="#52e0a8" stop-opacity=".42"/>
+      <stop offset="1" stop-color="#3ddc97" stop-opacity="0"/></linearGradient>
+    <radialGradient id="hotspot"><stop offset="0" stop-color="#7ff0c0" stop-opacity=".5"/><stop offset="1" stop-color="#7ff0c0" stop-opacity="0"/></radialGradient>
+    <linearGradient id="cfade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".07" stop-color="#fff"/><stop offset=".93" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <mask id="curtainmask"><rect width="{W}" height="{H}" fill="url(#cfade)"/></mask>
     <linearGradient id="ray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ddc97" stop-opacity="0"/><stop offset=".75" stop-color="#b8ffe3" stop-opacity=".7"/><stop offset="1" stop-color="#b8ffe3" stop-opacity="0"/></linearGradient>
     <linearGradient id="meteor" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient>
     <linearGradient id="groundline" x1="0" x2="1"><stop offset="0" stop-color="#3a4a78" stop-opacity="0"/>
@@ -291,15 +357,17 @@ def build(data, today):
     {text(SERIF_I, "a year of commits, as northern lights", 44, 66, 27, INK, italic=True)}
     {text(MONO, "one star per day · brighter = busier · taller aurora = busier months", 44, 90, 11.5, FAINT)}
     {"".join(stats_svg)}
-    {"".join(curtains)}
+    {curtains}
+    {legend}
     <g fill="#cddcff">{"".join(dust)}</g>
     {"".join(halos)}{"".join(stars)}
     {meteor}
     {"".join(farm)}
+    {grid_svg}
     <rect x="0" y="{GROUND}" width="{W}" height="{H - GROUND}" fill="#05070d"/>
     <rect x="0" y="{GROUND}" width="{W}" height="1" fill="url(#groundline)"/>
     {"".join(labels)}
-    {text(MONO, f"longest streak · {streak} days    ·    ~{data['total']:,} kWh of clean power    ·    {data['followers']:,} followers    ·    rebuilt {today.isoformat()}", W / 2, H - 14, 10, "#333a48", "middle", ls=0.8)}
+    {text(MONO, f"longest streak · {streak} days    ·    ~{data['total']:,} kWh of clean power (playful: 1 commit = 1 kWh)    ·    {data['followers']:,} followers    ·    rebuilt {today.isoformat()}", W / 2, H - 14, 10, "#333a48", "middle", ls=0.8)}
   </g>
   <rect x=".5" y=".5" width="{W - 1}" height="{H - 1}" rx="20" fill="none" stroke="#fff" stroke-opacity=".08"/>
 """
