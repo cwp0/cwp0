@@ -10,6 +10,7 @@ import os
 import random
 import subprocess
 import urllib.request
+from bisect import bisect_right
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -110,30 +111,102 @@ def moon(cx, cy, rad, p):
 
 
 def ridges(rng):
-    """Two fixed rolling ridgelines; turbines stand on the nearer one."""
+    """Rolling ridgelines: sharp concave peaks + fractal scree for a real-mountain silhouette."""
     p1, p2, p3, p4, p5, p6 = (rng.uniform(0, 6.28) for _ in range(6))
 
-    def far(x):
-        return 240 + 12 * math.sin(x / 131 + p1) + 7 * math.sin(x / 57 + p2) + 3 * math.sin(x / 29 + p3)
+    def peaks(n, hmin, hmax, wmin, wmax, exp):
+        ps = [(rng.uniform(-20, 1020), rng.uniform(hmin, hmax), rng.uniform(wmin, wmax)) for _ in range(n)]
 
-    def near(x):
-        return 262 + 14 * math.sin(x / 113 + p4) + 8 * math.sin(x / 47 + p5) + 3 * math.sin(x / 23 + p6)
+        def f(x):
+            return sum(h * max(0.0, 1 - abs(x - c) / w) ** exp for c, h, w in ps)
 
-    def closed(f):
-        xs = range(-10, 1011, 10)
+        return f
+
+    far_pk = peaks(4, 12, 20, 45, 90, 1.2)
+    near_pk = peaks(6, 18, 30, 28, 60, 1.15)
+
+    def far_base(x):
+        return 240 + 5 * math.sin(x / 131 + p1) + 3 * math.sin(x / 57 + p2) + 2 * math.sin(x / 29 + p3) - far_pk(x)
+
+    def near_base(x):
+        return 262 + 5 * math.sin(x / 113 + p4) + 3 * math.sin(x / 47 + p5) + 2 * math.sin(x / 23 + p6) - near_pk(x)
+
+    def make(base, disp, rough, step):
+        res = {-10.0: 0.0, 1010.0: 0.0}
+
+        def sub(xa, xb, da, db, d):
+            if xb - xa <= step:
+                return
+            xm = (xa + xb) / 2
+            dm = (da + db) / 2 + rng.uniform(-d, d)
+            res[xm] = dm
+            sub(xa, xm, da, dm, d * rough)
+            sub(xm, xb, dm, db, d * rough)
+
+        sub(-10, 1010, 0, 0, disp)
+        xs = sorted(res)
+        return xs, [base(x) + res[x] for x in xs]
+
+    fxs, fys = make(far_base, 8, 0.55, 12)
+    nxs, nys = make(near_base, 12, 0.58, 5)
+
+    def near_y(x):
+        i = max(0, min(bisect_right(nxs, x) - 1, len(nxs) - 2))
+        t = (x - nxs[i]) / (nxs[i + 1] - nxs[i])
+        return nys[i] + t * (nys[i + 1] - nys[i])
+
+    def closed(xs, ys):
         return (
-            f"M-10,{f(-10):.1f} L" + " L".join(f"{x},{f(x):.1f}" for x in xs)
+            f"M{xs[0]:.0f},{ys[0]:.1f} L" + " L".join(f"{x:.0f},{y:.1f}" for x, y in zip(xs, ys))
             + f" L1010,{GROUND + 2} L-10,{GROUND + 2} Z"
         )
 
-    return closed(far), closed(near), near
+    return closed(fxs, fys), closed(nxs, nys), near_y
+
+
+def pylon(cx):
+    """Lattice transmission tower: tapered body, X bracing, three cross-arms."""
+    top = GROUND - 48
+    body_top = top + 6
+    col = "#33406b"
+
+    def w(y):
+        return 2.2 + 4.8 * (y - body_top) / (GROUND - body_top)
+
+    s = [
+        f'<path d="M{cx - 7},{GROUND} L{cx - 2.2},{body_top} L{cx},{top} '
+        f'L{cx + 2.2},{body_top} L{cx + 7},{GROUND}" fill="none" stroke="{col}" stroke-width=".9"/>'
+    ]
+    prev_y, prev_w = body_top, w(body_top)
+    for y in list(range(body_top + 6, GROUND, 6)) + [GROUND]:
+        ww = w(y)
+        s.append(f'<line x1="{cx - ww:.1f}" y1="{y}" x2="{cx + ww:.1f}" y2="{y}" stroke="{col}" stroke-width=".6"/>')
+        s.append(
+            f'<path d="M{cx - prev_w:.1f},{prev_y} L{cx + ww:.1f},{y} M{cx + prev_w:.1f},{prev_y} L{cx - ww:.1f},{y}" '
+            f'fill="none" stroke="{col}" stroke-width=".5"/>'
+        )
+        prev_y, prev_w = y, ww
+    for ay, aw in ((top + 10, 13), (top + 18, 11), (top + 26, 9)):
+        s.append(f'<line x1="{cx - aw}" y1="{ay}" x2="{cx + aw}" y2="{ay}" stroke="{col}" stroke-width=".9"/>')
+        s.append(
+            f'<path d="M{cx - 2.5},{ay + 5} L{cx - aw},{ay} M{cx + 2.5},{ay + 5} L{cx + aw},{ay}" '
+            f'fill="none" stroke="{col}" stroke-width=".5"/>'
+        )
+        for tx in (cx - aw, cx + aw):
+            s.append(f'<line x1="{tx}" y1="{ay}" x2="{tx}" y2="{ay + 3.5}" stroke="#55688f" stroke-width=".7"/>')
+            s.append(f'<circle cx="{tx}" cy="{ay + 4.2}" r=".8" fill="#55688f"/>')
+    s.append(
+        f'<circle cx="{cx}" cy="{top - 1.5}" r="1.2" fill="#ff5a5a">'
+        f'<animate attributeName="opacity" values="1;.15;1" dur="2.4s" repeatCount="indefinite"/></circle>'
+    )
+    return "".join(s)
 
 
 def turbine(cx, base_y, hub_y, blade, share, rng):
     """Pole + nacelle + 3 rotating blades; busier months spin faster."""
     pole = (
         f'<path d="M{cx - 1.7:.1f},{base_y:.1f} L{cx - 0.8:.1f},{hub_y:.1f} '
-        f'L{cx + 0.8:.1f},{hub_y:.1f} L{cx + 1.7:.1f},{base_y:.1f} Z" fill="#1a2440"/>'
+        f'L{cx + 0.8:.1f},{hub_y:.1f} L{cx + 1.7:.1f},{base_y:.1f} Z" fill="#35456c"/>'
     )
     blades = []
     for a in (0, 120, 240):
@@ -174,7 +247,7 @@ def build(data, today):
         streak = max(streak, run)
 
     # data stars: one per day, GitHub-grid layout + jitter, kept above the ridges
-    x0, x1, y0, y1 = 44, 956, 128, 212
+    x0, x1, y0, y1 = 44, 956, 128, 200
     dx, dy = (x1 - x0) / (len(weeks) - 1), (y1 - y0) / 6
     dust, stars, halos = [], [], []
     for wi, w in enumerate(weeks):
@@ -318,6 +391,7 @@ def build(data, today):
     {"".join(turbines)}
     {"".join(towers)}
     <g fill="#ffd27a">{"".join(lights)}</g>
+    {pylon(966)}
     <rect x="0" y="{GROUND}" width="{W}" height="{H - GROUND}" fill="#05070d"/>
     <rect x="0" y="{GROUND}" width="{W}" height="1" fill="url(#groundline)"/>
     {"".join(labels)}
