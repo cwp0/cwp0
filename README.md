@@ -46,20 +46,9 @@
 
 
 ### 🔍 My contribution activity in the past year...
-<table align="center" >
-  <tr>
-    <td>
-      <a href="https://github.com/cwp0/">
-        <img height="162em" src="https://github-profile-summary-cards.vercel.app/api/cards/profile-details?username=cwp0&theme=tokyonight&show_icons=true&icon_color=9932cd&text_color=a8a8a8&bg_color=13161B&hide_title=false&hide_border=false" alt="cwp0" />
-      </a>
-    </td>
-    <td>
-      <a href="https://github.com/cwp0/">
-        <img height="162em" src="https://github-profile-summary-cards.vercel.app/api/cards/stats?username=cwp0&theme=tokyonight&show_icons=true&icon_color=9932cd&text_color=a8a8a8&bg_color=13161B&hide_title=false&hide_border=false" />
-      </a>
-    </td>
-  </tr>
-</table>
+<a href="https://github.com/cwp0/">
+  <img width="100%" src="assets/energy.svg" alt="a year of commits, drawn as a night sky over a wind and solar farm" />
+</a>
 
 <a href="https://xclient.info/s/c/dev/" >
   <img src="https://img-blog.csdnimg.cn/21809547ef714ab38b6d68315a63768e.png" /></div>
