@@ -10,15 +10,10 @@
   <img align="center" src="https://readme-typing-svg.demolab.com?font=Fira+Code&pause=1000&width=600&lines=Feeling%20the%20World...%20%20%20%20Coding%20the%20World...&center=true&size=24" alt="Typing SVG" />
 </a>
 
-### 🧑‍💻 About me...
-- 🎓 Education:
-    - 2018 - 2022 · NJUST · New Energy Science and Engineering
-        - 🔬 wind power generation & photovoltaic power generation
-    - 2022 - 2025 · NJUST · Software Engineering
-        - 🔬 cloud computing & mobile edge computing, distributed & multi-agent reinforcement learning
-- 💼 Work experience:
-    - 2025.06 - 2026.12 · Alibaba Group · Full Stack Developer
-    - 2026.12 - now     · Trip.com Group · Full Stack Developer
+### 🌱 I'm currently interested in and learning...
+- 🤖 AI Agent 开发
+- 🧠 LLM 底层原理与后训练
+- 🏡 远程办公 Agent Harness 构建
 
 ### 🚀 My active projects...
 <!-- ACTIVE_PROJECTS_START -->
@@ -35,7 +30,16 @@
 - [{{.Title}}]({{.URL}}) on [{{.Repo.Name}}]({{.Repo.URL}}) ({{humanize .CreatedAt}})
 {{- end}}
 
-### 🌱 I'm currently interested in and learning...
+
+### 🧑‍💻 About me...
+- 🎓 Education:
+    - 2018 - 2022 · [NJUST](https://www.njust.edu.cn/) · New Energy Science and Engineering
+        - 🔬 wind power generation & photovoltaic power generation
+    - 2022 - 2025 · [NJUST](https://www.njust.edu.cn/) · Software Engineering
+        - 🔬 cloud computing & mobile edge computing, distributed & multi-agent reinforcement learning
+- 💼 Work experience:
+    - 2025.06 - 2026.12 · [Alibaba Group](https://www.alibabagroup.com/) · Full Stack Developer
+    - 2026.12 - now     · [Trip.com Group](https://www.trip.com/) · Full Stack Developer
 
 
 ### 🔍 My contribution activity in the past year...
