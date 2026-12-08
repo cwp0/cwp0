@@ -23,10 +23,10 @@ GOLD = "#C9A227"
 rng = random.Random(20261209)
 
 ZONES = {
-    "java":     dict(x0=120,  x1=530,  cols=4, rows=4),
-    "python":   dict(x0=530,  x1=850,  cols=3, rows=4),
-    "ai":       dict(x0=850,  x1=1150, cols=3, rows=4),
-    "frontend": dict(x0=1150, x1=1880, cols=6, rows=3),
+    "java":     dict(x0=120,  x1=530,  s=1.0),
+    "python":   dict(x0=530,  x1=850,  s=1.1),
+    "ai":       dict(x0=850,  x1=1150, s=1.1),
+    "frontend": dict(x0=1150, x1=1880, s=1.25),
 }
 
 # key, file, kind, brand fill (mono marks), tile background, wide wordmark, zone
@@ -180,52 +180,172 @@ def hit(a, b):
     return True
 
 
+TIERS = [
+    ({"java", "docker", "claude", "python", "react"}, 150, 95),
+    ({"spring", "mysql", "intellij", "kubernetes", "pytorch", "tensorflow", "qoder",
+      "vue", "typescript", "nextjs", "vite", "webpack", "nuxt", "html5", "css3"}, 108, 64),
+    ({"springboot", "rocketmq", "tomcat", "jenkins", "pycharm", "fastapi", "django",
+      "flask", "conda", "jupyter", "numpy", "pandas", "huggingface", "gemini",
+      "copilot", "ollama", "javascript", "nodejs", "tailwind", "sass", "electron",
+      "npm", "bootstrap", "threejs", "astro"}, 80, 44),
+]
+ANCHORS = {
+    "claude": (1000, 195, -5, 150),
+    "java": (255, 150, 8, 132),
+    "docker": (450, 265, -7, 128),
+    "python": (655, 140, 6, 118),
+    "react": (1560, 150, -8, 116),
+}
+
+
 def scatter():
-    placed = []
     boxes = []
-    gap = 1.5
-    for zone, cfg in ZONES.items():
-        members = [l for l in LOGOS if l[6] == zone]
-        rng.shuffle(members)
-        cw = (cfg["x1"] - cfg["x0"]) / cfg["cols"]
-        ch = (394 - 6) / cfg["rows"]
-        cells = [(c, r) for r in range(cfg["rows"]) for c in range(cfg["cols"])]
-        for (key, fname, kind, fill, tile, wide, _), (c, r) in zip(members, cells):
-            vb, body = logo_markup(key, fname, kind, fill, tile, 80)
-            nums = [float(v) for v in vb.split()]
-            ar = nums[2] / nums[3]
-            w0, h0 = (ar, 1.0) if ar >= 1 else (1.0, 1.0 / ar)
-            ok = None
-            size = 80
-            for shrink in range(7):
-                rot = rng.uniform(-7, 7) if wide else rng.uniform(-16, 16)
-                ca, sa = abs(math.cos(math.radians(rot))), abs(math.sin(math.radians(rot)))
-                bw_per, bh_per = w0 * ca + h0 * sa, w0 * sa + h0 * ca
-                size = min(cw / bw_per, ch / bh_per) * rng.uniform(0.80, 0.99)
-                vb, body = logo_markup(key, fname, kind, fill, tile, size)
-                w, h = size * w0, size * h0
-                bw, bh = size * bw_per, size * bh_per
-                jx = (cw - bw) / 2 * 0.9
-                jy = (ch - bh) / 2 * 0.9
-                for _ in range(40):
-                    cx = cfg["x0"] + cw * (c + 0.5) + rng.uniform(-jx, jx)
-                    cy = 6 + ch * (r + 0.5) + rng.uniform(-jy, jy)
-                    cand = corners(cx, cy, w + 2 * gap, h + 2 * gap, rot)
-                    if not any(hit(cand, cb) for cb in boxes):
-                        ok = (cx, cy)
-                        break
-                if ok:
-                    break
-            if not ok:
-                print("DROPPED", key)
+    aabbs = []
+    entries = []
+    gap = 2.5
+
+    def free(cs, bb):
+        for cb, ab in zip(boxes, aabbs):
+            if bb[0] > ab[2] or bb[2] < ab[0] or bb[1] > ab[3] or bb[3] < ab[1]:
                 continue
-            cx, cy = ok
-            boxes.append(corners(cx, cy, w + 2 * gap, h + 2 * gap, rot))
-            placed.append(
-                f'<g class="lg" data-key="{key}" data-zone="{zone}" data-cx="{cx:.1f}" data-cy="{cy:.1f}" '
-                f'data-rot="{rot:.1f}" data-w="{w:.1f}" data-h="{h:.1f}" '
-                f'transform="translate({cx:.1f},{cy:.1f}) rotate({rot:.1f}) translate({-w/2:.1f},{-h/2:.1f})">'
-                f'<svg width="{w:.1f}" height="{h:.1f}" viewBox="{vb}" preserveAspectRatio="xMidYMid meet" overflow="visible">{body}</svg></g>')
+            if hit(cs, cb):
+                return False
+        return True
+
+    def at(cx, cy, w0, h0, rot, s):
+        w, h = s * w0, s * h0
+        cs = corners(cx, cy, w + 2 * gap, h + 2 * gap, rot)
+        xs, ys = [p[0] for p in cs], [p[1] for p in cs]
+        bb = (min(xs), min(ys), max(xs), max(ys))
+        if bb[0] < 124 or bb[2] > 1876 or bb[1] < 8 or bb[3] > 392:
+            return None
+        if not free(cs, bb):
+            return None
+        return cs, bb
+
+    def max_size(cx, cy, w0, h0, rot, lo, hi):
+        if at(cx, cy, w0, h0, rot, hi):
+            return hi
+        if not at(cx, cy, w0, h0, rot, lo):
+            return None
+        for _ in range(7):
+            mid = (lo + hi) / 2
+            if at(cx, cy, w0, h0, rot, mid):
+                lo = mid
+            else:
+                hi = mid
+        return lo
+
+    def place(l, cap, mins, grow, tries=36, gz=False):
+        key, fname, kind, fill, tile, wide, zone = l
+        sc = ZONES[zone]["s"]
+        cap, mins = cap * sc, mins * sc
+        vb, _ = logo_markup(key, fname, kind, fill, tile, 80)
+        nums = [float(v) for v in vb.split()]
+        ar = nums[2] / nums[3]
+        w0, h0 = (ar, 1.0) if ar >= 1 else (1.0, 1.0 / ar)
+        rot = rng.uniform(-8, 8) if wide else rng.uniform(-18, 18)
+        if key in ANCHORS and not gz:
+            ax, ay, arot, asz = ANCHORS[key]
+            asz *= sc
+            got = at(ax, ay, w0, h0, arot, asz)
+            if got:
+                cs, bb = got
+                return dict(meta=l, zone=zone, cx=ax, cy=ay, rot=arot, w0=w0, h0=h0,
+                            size=asz, capg=cap * grow, cs=cs, bb=bb)
+            return None
+        x0, x1 = (max(130, ZONES[zone]["x0"] - 160), min(1870, ZONES[zone]["x1"] + 160)) if gz else (ZONES[zone]["x0"] + 8, ZONES[zone]["x1"] - 8)
+        best = None
+        for _ in range(tries):
+            cx = min(1872, max(128, rng.uniform(x0, x1)))
+            cy = rng.uniform(18, 382)
+            s = max_size(cx, cy, w0, h0, rot, mins, cap)
+            if s is None:
+                continue
+            score = s * rng.uniform(0.90, 1.0)
+            if best is None or score > best[0]:
+                best = (score, cx, cy, s)
+        if best is None:
+            return None
+        _, cx, cy, s = best
+        cs, bb = at(cx, cy, w0, h0, rot, s)
+        return dict(meta=l, zone=zone, cx=cx, cy=cy, rot=rot, w0=w0, h0=h0,
+                    size=s, capg=cap * grow, cs=cs, bb=bb)
+
+    ordered = []
+    for (keys, cap, mins), grow in zip(TIERS, (1.06, 1.22, 1.30)):
+        members = [l for l in LOGOS if l[0] in keys]
+        rng.shuffle(members)
+        ordered += [(l, cap, mins, grow) for l in members]
+    small = [l for l in LOGOS if not any(l[0] in t[0] for t in TIERS)]
+    rng.shuffle(small)
+    ordered += [(l, 66, 36, 1.45) for l in small]
+
+    for l, cap, mins, grow in ordered:
+        e = place(l, cap, mins, grow)
+        if not e:
+            e = place(l, cap, mins * 0.7, grow, tries=90)
+        if not e:
+            e = place(l, cap, mins * 0.6, grow, tries=160, gz=True)
+        if not e:
+            print("DROPPED", l[0])
+            continue
+        boxes.append(e["cs"])
+        aabbs.append(e["bb"])
+        entries.append(e)
+
+    # relaxation: swell each mark into neighbouring voids so the pack sits near-touching
+    for _ in range(2):
+        rng.shuffle(entries)
+        for e in entries:
+            boxes.remove(e["cs"])
+            aabbs.remove(e["bb"])
+            s = max_size(e["cx"], e["cy"], e["w0"], e["h0"], e["rot"], e["size"], e["capg"])
+            if s:
+                e["size"] = s
+            e["cs"], e["bb"] = at(e["cx"], e["cy"], e["w0"], e["h0"], e["rot"], e["size"])
+            boxes.append(e["cs"])
+            aabbs.append(e["bb"])
+
+    # settle: nudge centres toward voids when that buys a larger fit, then swell again
+    rng.shuffle(entries)
+    for e in entries:
+        boxes.remove(e["cs"])
+        aabbs.remove(e["bb"])
+        best = (e["size"], e["cx"], e["cy"])
+        for _ in range(8):
+            cx = e["cx"] + rng.uniform(-14, 14)
+            cy = e["cy"] + rng.uniform(-14, 14)
+            s = max_size(cx, cy, e["w0"], e["h0"], e["rot"], e["size"], e["capg"])
+            if s and s > best[0]:
+                best = (s, cx, cy)
+        e["size"], e["cx"], e["cy"] = best
+        e["cs"], e["bb"] = at(e["cx"], e["cy"], e["w0"], e["h0"], e["rot"], e["size"])
+        boxes.append(e["cs"])
+        aabbs.append(e["bb"])
+    rng.shuffle(entries)
+    for e in entries:
+        boxes.remove(e["cs"])
+        aabbs.remove(e["bb"])
+        s = max_size(e["cx"], e["cy"], e["w0"], e["h0"], e["rot"], e["size"], e["capg"])
+        if s:
+            e["size"] = s
+        e["cs"], e["bb"] = at(e["cx"], e["cy"], e["w0"], e["h0"], e["rot"], e["size"])
+        boxes.append(e["cs"])
+        aabbs.append(e["bb"])
+
+    placed = []
+    for e in entries:
+        key, fname, kind, fill, tile, wide, zone = e["meta"]
+        s = e["size"]
+        w, h = s * e["w0"], s * e["h0"]
+        vb, body = logo_markup(key, fname, kind, fill, tile, s)
+        cx, cy, rot = e["cx"], e["cy"], e["rot"]
+        placed.append(
+            f'<g class="lg" data-key="{key}" data-zone="{zone}" data-cx="{cx:.1f}" data-cy="{cy:.1f}" '
+            f'data-rot="{rot:.1f}" data-w="{w:.1f}" data-h="{h:.1f}" '
+            f'transform="translate({cx:.1f},{cy:.1f}) rotate({rot:.1f}) translate({-w/2:.1f},{-h/2:.1f})">'
+            f'<svg width="{w:.1f}" height="{h:.1f}" viewBox="{vb}" preserveAspectRatio="xMidYMid meet" overflow="visible">{body}</svg></g>')
     return placed
 
 
