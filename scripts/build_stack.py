@@ -344,7 +344,7 @@ def band(counts, n_repos):
 
 
 def main():
-    q = """query($u:String!){user(login:$u){repositories(first:100, ownerAffiliations:OWNER, isFork:false){
+    q = """query($u:String!){user(login:$u){repositories(first:100, ownerAffiliations:OWNER, isFork:false, privacy:PUBLIC){
       nodes{name defaultBranchRef{name} languages(first:10){edges{size node{name color}}}}}}}"""
     repos = graphql(q, {"u": USER})["user"]["repositories"]["nodes"]
     langs = languages(repos)
