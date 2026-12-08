@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw a year of GitHub contributions as a night sky over a wind & solar farm.
+"""Draw a year of GitHub contributions as northern lights over a wind farm.
 
 Pure SVG, no image assets. Run locally (uses `gh auth token`) or in CI with
 GITHUB_TOKEN. Output: assets/energy.svg, referenced by the profile README.
@@ -113,14 +113,14 @@ def turbine(cx, hub_y, blade, share, rng):
     """Pole + nacelle + 3 rotating blades; busier months spin faster."""
     pole = (
         f'<path d="M{cx - 1.7:.1f},{GROUND} L{cx - 0.8:.1f},{hub_y:.1f} '
-        f'L{cx + 0.8:.1f},{hub_y:.1f} L{cx + 1.7:.1f},{GROUND} Z" fill="#232f4e"/>'
+        f'L{cx + 0.8:.1f},{hub_y:.1f} L{cx + 1.7:.1f},{GROUND} Z" fill="#1a2440"/>'
     )
     blades = []
     for a in (0, 120, 240):
         blades.append(
             f'<path d="M0,0 C1.8,{-blade * 0.35:.1f} 1.1,{-blade * 0.82:.1f} 0,{-blade:.1f} '
             f'C-1.1,{-blade * 0.82:.1f} -1.8,{-blade * 0.35:.1f} 0,0 Z" '
-            f'fill="#8fa3cf" opacity=".85" transform="rotate({a})"/>'
+            f'fill="#55688f" opacity=".9" transform="rotate({a})"/>'
         )
     dur = 16 - 11 * share + rng.uniform(-1, 1)
     rotor = (
@@ -140,44 +140,38 @@ def turbine(cx, hub_y, blade, share, rng):
     return pole + rotor + beacon
 
 
-def solar_array(x, w, share, rng):
-    """Tilted panel rows; lit cells scale with the month's activity."""
-    out = []
-    depth, tilt = 14, 8
-    px = x
-    while px + 28 <= x + w:
-        pw = min(30, x + w - px)
-        y0 = GROUND
-        out.append(
-            f'<path d="M{px:.1f},{y0} L{px + tilt:.1f},{y0 - depth} '
-            f'L{px + tilt + pw:.1f},{y0 - depth} L{px + pw:.1f},{y0} Z" '
-            f'fill="#0d1830" stroke="#2a3758" stroke-width=".7"/>'
+def aurora(left, right, share, rng):
+    """A curtain of northern lights above one month; busier = taller & brighter."""
+    left, right = left - 6, right + 6
+    w = right - left
+    top = 168 - 62 * share + rng.uniform(-8, 8)
+    bottom = 262
+    phase = rng.uniform(0, 6.28)
+    n = 8
+    pts = []
+    for i in range(n + 1):
+        x = left + w * i / n
+        y = top + 12 * math.sin(i * 1.7 + phase) + rng.uniform(-10, 10)
+        pts.append(f"{x:.1f},{y:.1f}")
+    shape = f"M{left:.1f},{bottom} L{' L'.join(pts)} L{right:.1f},{bottom} Z"
+    rays = []
+    for _ in range(int(5 + 12 * share)):
+        rx = rng.uniform(left + 2, right - 2)
+        rt = top + rng.uniform(-10, 30)
+        rays.append(
+            f'<line x1="{rx:.1f}" y1="{rt:.1f}" x2="{rx + rng.uniform(-3, 3):.1f}" '
+            f'y2="{bottom - rng.uniform(0, 35):.1f}" '
+            f'stroke="url(#ray)" stroke-width="{rng.uniform(0.8, 2.0):.1f}" '
+            f'opacity="{rng.uniform(0.2, 0.6) * share + 0.05:.2f}"/>'
         )
-        cells = int(pw // 7)
-        for i in range(cells):
-            fx = px + 3 + i * 7
-            for row in range(2):
-                fy = y0 - depth + 2.5 + row * 5.5
-                skew = tilt * (1 - (fy - (y0 - depth)) / depth)
-                if rng.random() < 0.08 + 0.65 * share:
-                    op = rng.uniform(0.4, 0.95)
-                    glint = ""
-                    if rng.random() < 0.12:
-                        glint = (
-                            f'<animate attributeName="opacity" values="{op:.2f};{op * 0.3:.2f};{op:.2f}" '
-                            f'dur="{rng.uniform(2.5, 5):.1f}s" repeatCount="indefinite"/>'
-                        )
-                    out.append(
-                        f'<rect x="{fx + skew:.1f}" y="{fy:.1f}" width="4.2" height="3.2" '
-                        f'fill="#ffd27a" opacity="{op:.2f}">{glint}</rect>'
-                    )
-                else:
-                    out.append(
-                        f'<rect x="{fx + skew:.1f}" y="{fy:.1f}" width="4.2" height="3.2" '
-                        f'fill="#1c2a4a" opacity=".8"/>'
-                    )
-        px += pw + 5
-    return "".join(out)
+    return (
+        f'<g opacity="{0.16 + 0.55 * share:.2f}">'
+        f'<animateTransform attributeName="transform" type="translate" '
+        f'values="0 0;{rng.uniform(4, 9):.1f} 0;0 0" dur="{rng.uniform(9, 16):.1f}s" repeatCount="indefinite"/>'
+        f'<path d="{shape}" fill="url(#aurora)"/>'
+        f'{"".join(rays)}'
+        f"</g>"
+    )
 
 
 def build(data, today):
@@ -233,7 +227,7 @@ def build(data, today):
             m["c"] += c
             m["w"].add(wi)
     top_month = max(m["c"] for m in months.values()) or 1
-    farm, labels = [], []
+    farm, curtains, labels = [], [], []
     for key, m in months.items():
         if len(m["w"]) < 2:
             continue
@@ -242,14 +236,13 @@ def build(data, today):
         mr = random.Random(key)
         share = math.sqrt(m["c"] / top_month)
         width = right - left
+        curtains.append(aurora(left, right, share, mr))
         n_turb = 1 if width < 55 else (2 if share > 0.45 else 1)
-        turb_zone = width * (0.45 if n_turb == 1 else 0.6)
         for i in range(n_turb):
-            cx = left + turb_zone * (i + 0.5) / n_turb + mr.uniform(-3, 3)
+            cx = left + width * (i + 0.5) / n_turb + mr.uniform(-4, 4)
             blade = 9 + 17 * share * mr.uniform(0.75, 1.0)
             hub_y = GROUND - (blade + 14 + 26 * share * mr.uniform(0.7, 1.0))
             farm.append(turbine(cx, hub_y, blade, share, mr))
-        farm.append(solar_array(left + turb_zone + 2, width - turb_zone - 2, share, mr))
         mname = date.fromisoformat(key + "-01").strftime("%b")
         labels.append(text(MONO, mname.upper(), (left + right) / 2, GROUND + 22, 10, "#3e4555", "middle", ls=1))
 
@@ -282,7 +275,11 @@ def build(data, today):
       <stop offset="0" stop-color="#03050b"/><stop offset=".7" stop-color="#0a1226"/><stop offset="1" stop-color="#141c38"/></linearGradient>
     <radialGradient id="halo"><stop offset="0" stop-color="#cfe0ff" stop-opacity=".35"/><stop offset="1" stop-color="#cfe0ff" stop-opacity="0"/></radialGradient>
     <radialGradient id="moonglow"><stop offset="0" stop-color="#f3ead2" stop-opacity=".18"/><stop offset="1" stop-color="#f3ead2" stop-opacity="0"/></radialGradient>
-    <radialGradient id="farmglow" cx=".5" cy="1" r=".7"><stop offset="0" stop-color="#ffd27a" stop-opacity=".1"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="farmglow" cx=".5" cy="1" r=".7"><stop offset="0" stop-color="#3ddc97" stop-opacity=".1"/><stop offset="1" stop-color="#3ddc97" stop-opacity="0"/></radialGradient>
+    <linearGradient id="aurora" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7aa7ff" stop-opacity="0"/><stop offset=".45" stop-color="#3ddc97" stop-opacity=".28"/>
+      <stop offset=".8" stop-color="#3ddc97" stop-opacity=".45"/><stop offset="1" stop-color="#3ddc97" stop-opacity="0"/></linearGradient>
+    <linearGradient id="ray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ddc97" stop-opacity="0"/><stop offset=".75" stop-color="#b8ffe3" stop-opacity=".7"/><stop offset="1" stop-color="#b8ffe3" stop-opacity="0"/></linearGradient>
     <linearGradient id="meteor" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient>
     <linearGradient id="groundline" x1="0" x2="1"><stop offset="0" stop-color="#3a4a78" stop-opacity="0"/>
       <stop offset=".5" stop-color="#5a6ea8" stop-opacity=".7"/><stop offset="1" stop-color="#3a4a78" stop-opacity="0"/></linearGradient>
@@ -291,9 +288,10 @@ def build(data, today):
     <rect width="{W}" height="{H}" fill="url(#night)"/>
     {starfield(rng, 90)}
     <rect y="180" width="{W}" height="{GROUND - 180}" fill="url(#farmglow)"/>
-    {text(SERIF_I, "a year of commits, as wind & sunlight", 44, 66, 27, INK, italic=True)}
-    {text(MONO, "one star per day · brighter = busier · faster turbines = busier months", 44, 90, 11.5, FAINT)}
+    {text(SERIF_I, "a year of commits, as northern lights", 44, 66, 27, INK, italic=True)}
+    {text(MONO, "one star per day · brighter = busier · taller aurora = busier months", 44, 90, 11.5, FAINT)}
     {"".join(stats_svg)}
+    {"".join(curtains)}
     <g fill="#cddcff">{"".join(dust)}</g>
     {"".join(halos)}{"".join(stars)}
     {meteor}
@@ -305,7 +303,7 @@ def build(data, today):
   </g>
   <rect x=".5" y=".5" width="{W - 1}" height="{H - 1}" rx="20" fill="none" stroke="#fff" stroke-opacity=".08"/>
 """
-    title = f"{data['total']:,} contributions in the last year, drawn as a night sky over a wind and solar farm"
+    title = f"{data['total']:,} contributions in the last year, drawn as northern lights over a wind farm"
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img">'
         f"<title>{esc(title)}</title>{body}</svg>\n"
