@@ -46,4 +46,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "chore(profile): sync active projects and contribution banner"
-          git push
+          for i in 1 2 3; do
+            if git pull --rebase origin master && git push; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
