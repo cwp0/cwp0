@@ -11,9 +11,9 @@
 </a>
 
 ### 🌱 I'm currently interested in and learning...
-- 🤖 AI Agent 开发
-- 🧠 LLM 底层原理与后训练
-- 🏡 远程办公 Agent Harness 构建
+- 🤖 AI Agent Development
+- 🧠 LLM Fundamentals & Post-training
+- 🏡 Building Agent Harness for Remote Work
 
 ### 🚀 My active projects...
 <!-- ACTIVE_PROJECTS_START -->
