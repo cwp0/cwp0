@@ -32,14 +32,18 @@ EXCLUDE_LANG = {"HTML", "CSS", "SCSS", "Less", "Sass", "Stylus", "Markdown", "MD
 TOOLS = [
     ("MySQL", "mysql", "#4479A1"),
     ("Redis", "redis", "#DC382D"),
+    ("PostgreSQL", "postgresql", "#4169E1"),
     ("Kafka", "apachekafka", "#d8d8e0"),
     ("Spring", "spring", "#6DB33F"),
+    ("gRPC", "grpc", "#38BDC9"),
     ("Docker", "docker", "#2496ED"),
+    ("Kubernetes", "kubernetes", "#326CE5"),
+    ("Nginx", "nginx", "#009639"),
     ("Maven", "apachemaven", "#C71A36"),
     ("Node.js", "nodedotjs", "#5FA04E"),
+    ("webpack", "webpack", "#8DD6F9"),
     ("Hexo", "hexo", "#0E83CD"),
     ("GitHub Actions", "githubactions", "#2088FF"),
-    ("Nginx", "nginx", "#009639"),
     ("LangChain", "langchain", "#45D6C0"),
     ("OpenAI", "openai", "#10A37F"),
 ]
@@ -48,11 +52,16 @@ POM_KW = {
     "MySQL": ("mysql-connector",),
     "Redis": ("data-redis", "jedis", "lettuce", "redisson"),
     "Kafka": ("kafka-clients", "spring-kafka"),
+    "PostgreSQL": ("postgresql",),
+    "gRPC": ("grpc",),
 }
 PKG_KW = {
     "MySQL": ("mysql2", "mysql", "sequelize", "typeorm"),
     "Redis": ("redis", "ioredis"),
     "Kafka": ("kafkajs",),
+    "PostgreSQL": ("pg", "postgres"),
+    "gRPC": ("@grpc/grpc-js", "grpc"),
+    "webpack": ("webpack",),
     "Hexo": ("hexo",),
     "LangChain": ("langchain", "@langchain/core", "@langchain/openai", "@langchain/community"),
     "OpenAI": ("openai",),
@@ -61,6 +70,8 @@ PY_KW = {
     "MySQL": ("pymysql", "mysql-connector-python", "mysqlclient"),
     "Redis": ("redis",),
     "Kafka": ("kafka-python", "confluent-kafka"),
+    "PostgreSQL": ("psycopg2", "psycopg2-binary", "asyncpg"),
+    "gRPC": ("grpcio",),
     "LangChain": ("langchain", "langchain-openai", "langchain-community"),
     "OpenAI": ("openai",),
 }
@@ -69,6 +80,7 @@ IMAGE_KW = {
     "Redis": ("redis",),
     "Kafka": ("kafka",),
     "Nginx": ("nginx",),
+    "PostgreSQL": ("postgres",),
 }
 
 
@@ -127,8 +139,13 @@ def detect(repos):
             found.add("Docker")
         if any(p.split("/")[-1] == "nginx.conf" for p in paths):
             found.add("Nginx")
+        if any(p.endswith("Chart.yaml") or p.split("/")[-1] == "kustomization.yaml" for p in paths):
+            found.add("Kubernetes")
         for p in paths:
             base = p.split("/")[-1]
+            if base.endswith((".yml", ".yaml")) and p.count("/") <= 2:
+                if re.search(r"kind:\s*(Deployment|StatefulSet|DaemonSet|Ingress)", content(name, branch, p)):
+                    found.add("Kubernetes")
             if base == "pom.xml":
                 try:
                     root = ET.fromstring(content(name, branch, p))
@@ -184,6 +201,8 @@ def detect(repos):
                     found.add("Kafka")
                 if "jdbc:mysql" in c:
                     found.add("MySQL")
+                if "jdbc:postgresql" in c:
+                    found.add("PostgreSQL")
         for t in found:
             if t in counts:
                 counts[t] += 1
@@ -215,6 +234,9 @@ def icon_at(slug, color):
     if slug == "mysql":
         return (f'<svg x="0" y="0" width="20" height="20.4" viewBox="13 3 10 10.2">'
                 f'{icon_el(slug, color)}</svg>')
+    if slug == "grpc":
+        return (f'<svg x="0" y="0" width="20" height="20" viewBox="0 38.25 38.25 19.25">'
+                f'{icon_el(slug, color)}</svg>')
     return icon_el(slug, color)
 
 
@@ -243,7 +265,7 @@ def band(counts, n_repos):
     n = len(TOOLS)
     chip_w = 168
     span = chip_w * n
-    v = 28 if span <= 840 else 40
+    v = 28 if span <= 840 else 40 if span <= 2016 else 56
     T = 26.5 + span / v
     stop = -8 * v
     swap = [(i * chip_w + stop) % span for i in range(n)]
