@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
-"""Rewrite the active-projects block (between ACTIVE_PROJECTS markers)
-in README.md and templates/README.md.tpl from the GitHub API."""
+"""Rewrite the active-projects section (heading to next heading)
+in README.md and templates/README.md.tpl from the GitHub API.
+
+Heading-based anchors are used because markscribe strips HTML comments
+when it regenerates README.md from the template.
+"""
 import json
 import os
 import re
@@ -12,8 +16,7 @@ GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "").strip()
 
 ACTIVE_LIMIT = 6
 ACTIVE_EXCLUDE = {USERNAME}
-START = "<!-- ACTIVE_PROJECTS_START -->"
-END = "<!-- ACTIVE_PROJECTS_END -->"
+HEADING = "### 🚀 My active projects...\n"
 FILES = ["README.md", "templates/README.md.tpl"]
 
 PROJECT_META = {
@@ -73,13 +76,13 @@ def render_block(repos):
 
 def main():
     block = render_block(select_active(fetch_repos()))
-    pattern = re.compile(re.escape(START) + r".*?" + re.escape(END), re.S)
-    replacement = START + "\n" + block + "\n" + END
+    pattern = re.compile(re.escape(HEADING) + r".*?(?=\n### )", re.S)
+    replacement = HEADING + block + "\n"
     for path in FILES:
         with open(path, encoding="utf-8") as f:
             content = f.read()
         if not pattern.search(content):
-            raise SystemExit(f"markers not found in {path}")
+            raise SystemExit(f"active projects section not found in {path}")
         updated = pattern.sub(lambda _: replacement, content)
         if updated != content:
             with open(path, "w", encoding="utf-8") as f:

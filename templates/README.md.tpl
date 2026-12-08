@@ -16,14 +16,12 @@
 - 🏡 Building Agent Harness for Remote Work
 
 ### 🚀 My active projects...
-<!-- ACTIVE_PROJECTS_START -->
 - 📝 [cwp0.github.io](https://github.com/cwp0/cwp0.github.io) — personal blog built with Hexo (2026-12)
 - 🎨 [qoderwork-genshin-skin](https://github.com/cwp0/qoderwork-genshin-skin) — Genshin Impact theme skin for the QoderWork desktop app (macOS) (2026-08)
 - 🔗 [langchain-demo](https://github.com/cwp0/langchain-demo) — a small demo for learning the LangChain framework (2026-06)
 - 🦞 [MyMiniClaw](https://github.com/cwp0/MyMiniClaw) — a minimal runnable Python implementation of OpenClaw's key architecture patterns (2026-03)
 - 📦 [leetcode](https://github.com/cwp0/leetcode) — No description yet (2025-02)
 - 📦 [hm-dianping](https://github.com/cwp0/hm-dianping) — 黑马点评学习代码 (2024-07)
-<!-- ACTIVE_PROJECTS_END -->
 
 ### 🔨 Check out my recent pull requests...
 {{range recentPullRequests 5}}
