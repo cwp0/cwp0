@@ -23,6 +23,11 @@
 - 📦 [leetcode](https://github.com/cwp0/leetcode) — No description yet (2025-02)
 - 📦 [hm-dianping](https://github.com/cwp0/hm-dianping) — 黑马点评学习代码 (2024-07)
 
+### 🧰 Tools & languages...
+<a href="https://github.com/cwp0/">
+  <img width="100%" src="assets/stack.svg" alt="language share bars above a tool marquee that locks into a snake, loops the grid around them, and dissolves back" />
+</a>
+
 ### 🔨 Check out my recent pull requests...
 {{range recentPullRequests 5}}
 - [{{.Title}}]({{.URL}}) on [{{.Repo.Name}}]({{.Repo.URL}}) ({{humanize .CreatedAt}})

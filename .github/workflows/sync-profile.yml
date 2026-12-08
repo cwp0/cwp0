@@ -30,9 +30,15 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 scripts/build_banner.py
 
+      - name: Build tech-stack card
+        env:
+          GITHUB_USERNAME: ${{ github.repository_owner }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/build_stack.py
+
       - name: Commit and push
         run: |
-          git add README.md templates/README.md.tpl assets/energy.svg
+          git add README.md templates/README.md.tpl assets/energy.svg assets/stack.svg
           if git diff --cached --quiet; then
             echo "No changes to commit"
             exit 0
