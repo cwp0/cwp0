@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw a year of GitHub contributions as northern lights over a wind farm.
+"""Draw a year of GitHub contributions as a night city below a ridge-top wind farm.
 
 Pure SVG, no image assets. Run locally (uses `gh auth token`) or in CI with
 GITHUB_TOKEN. Output: assets/energy.svg, referenced by the profile README.
@@ -109,11 +109,31 @@ def moon(cx, cy, rad, p):
     return shape, f"{name} · {illum}%"
 
 
-def turbine(cx, hub_y, blade, share, rng):
+def ridges(rng):
+    """Two fixed rolling ridgelines; turbines stand on the nearer one."""
+    p1, p2, p3, p4, p5, p6 = (rng.uniform(0, 6.28) for _ in range(6))
+
+    def far(x):
+        return 240 + 12 * math.sin(x / 131 + p1) + 7 * math.sin(x / 57 + p2) + 3 * math.sin(x / 29 + p3)
+
+    def near(x):
+        return 262 + 14 * math.sin(x / 113 + p4) + 8 * math.sin(x / 47 + p5) + 3 * math.sin(x / 23 + p6)
+
+    def closed(f):
+        xs = range(-10, 1011, 10)
+        return (
+            f"M-10,{f(-10):.1f} L" + " L".join(f"{x},{f(x):.1f}" for x in xs)
+            + f" L1010,{GROUND + 2} L-10,{GROUND + 2} Z"
+        )
+
+    return closed(far), closed(near), near
+
+
+def turbine(cx, base_y, hub_y, blade, share, rng):
     """Pole + nacelle + 3 rotating blades; busier months spin faster."""
     pole = (
-        f'<path d="M{cx - 1.7:.1f},{GROUND} L{cx - 0.8:.1f},{hub_y:.1f} '
-        f'L{cx + 0.8:.1f},{hub_y:.1f} L{cx + 1.7:.1f},{GROUND} Z" fill="#1a2440"/>'
+        f'<path d="M{cx - 1.7:.1f},{base_y:.1f} L{cx - 0.8:.1f},{hub_y:.1f} '
+        f'L{cx + 0.8:.1f},{hub_y:.1f} L{cx + 1.7:.1f},{base_y:.1f} Z" fill="#1a2440"/>'
     )
     blades = []
     for a in (0, 120, 240):
@@ -140,64 +160,6 @@ def turbine(cx, hub_y, blade, share, rng):
     return pole + rotor + beacon
 
 
-def aurora_sky(months, rng):
-    """One continuous meandering curtain; monthly gaussians modulate height/brightness."""
-    p1, p2, p3, p4, p5 = (rng.uniform(0, 6.28) for _ in range(5))
-
-    def share_at(x):
-        return sum(m["share"] * math.exp(-((x - m["c"]) / (m["w"] * 0.62)) ** 2) for m in months)
-
-    def top(x):
-        y = 158 + 20 * math.sin(x / 97 + p1) + 12 * math.sin(x / 41 + p2) + 7 * math.sin(x / 23 + p3)
-        return max(104, y - 55 * share_at(x))
-
-    def bot(x):
-        return 258 + 5 * math.sin(x / 53 + p4) + 3 * math.sin(x / 17 + p5)
-
-    xa, xb, step = 12, 988, 8
-    xs = list(range(xa, xb + 1, step))
-    tops = [(x, top(x) + rng.uniform(-3, 3)) for x in xs]
-    bots = [(x, bot(x) + rng.uniform(-2, 2)) for x in xs]
-    d = (
-        f"M{xa},{bots[0][1]:.1f} L" + " L".join(f"{x},{y:.1f}" for x, y in tops)
-        + f" L{xb},{bots[-1][1]:.1f} L" + " L".join(f"{x},{y:.1f}" for x, y in reversed(bots)) + " Z"
-    )
-    hotspots, rays, pink = [], [], []
-    for m in months:
-        op = 0.15 + 0.45 * m["share"]
-        hotspots.append(
-            f'<ellipse cx="{m["c"]:.1f}" cy="215" rx="{m["w"] * 0.75:.1f}" ry="75" fill="url(#hotspot)" opacity="{op:.2f}">'
-            f'<animate attributeName="opacity" values="{op:.2f};{op * 0.65:.2f};{op:.2f}" '
-            f'dur="{rng.uniform(7, 12):.1f}s" repeatCount="indefinite"/></ellipse>'
-        )
-        seg = [(x, y) for x, y in bots if m["left"] <= x <= m["right"]]
-        if seg and m["share"] > 0.25:
-            pink.append(
-                f'<path d="M' + " L".join(f"{x},{y:.1f}" for x, y in seg)
-                + f'" fill="none" stroke="#ff6ec7" stroke-width="1" opacity="{0.22 * m["share"]:.2f}"/>'
-            )
-    for _ in range(170):
-        x = rng.uniform(xa + 2, xb - 2)
-        s = min(1, share_at(x))
-        if rng.random() > 0.35 + 0.65 * s:
-            continue
-        y1 = top(x) + rng.uniform(0, 25)
-        y2 = bot(x) - rng.uniform(0, 30)
-        rays.append(
-            f'<line x1="{x:.1f}" y1="{y1:.1f}" x2="{x + rng.uniform(-2, 2):.1f}" y2="{y2:.1f}" '
-            f'stroke="url(#ray)" stroke-width="{rng.uniform(0.7, 1.9):.1f}" '
-            f'opacity="{(0.15 + 0.5 * s) * rng.uniform(0.5, 1):.2f}"/>'
-        )
-    edge = f'<path d="M' + " L".join(f"{x},{y:.1f}" for x, y in bots) + '" fill="none" stroke="#b8ffe3" stroke-width=".8" opacity=".15"/>'
-    return (
-        f'<clipPath id="curtain"><path d="{d}"/></clipPath>'
-        f'<g mask="url(#curtainmask)"><animateTransform attributeName="transform" type="translate" values="0 0;6 0;0 0" dur="19s" repeatCount="indefinite"/>'
-        f'<path d="{d}" fill="url(#aurora)"/>'
-        f'<g clip-path="url(#curtain)">{"".join(hotspots)}{"".join(rays)}</g>'
-        f'{edge}{"".join(pink)}</g>'
-    )
-
-
 def build(data, today):
     rng = random.Random(11)
     weeks = data["weeks"]
@@ -211,8 +173,8 @@ def build(data, today):
         run = run + 1 if c else 0
         streak = max(streak, run)
 
-    # data stars: one per day, GitHub-grid layout + jitter
-    x0, x1, y0, y1 = 44, 956, 128, 236
+    # data stars: one per day, GitHub-grid layout + jitter, kept above the ridges
+    x0, x1, y0, y1 = 44, 956, 128, 212
     dx, dy = (x1 - x0) / (len(weeks) - 1), (y1 - y0) / 6
     dust, stars, halos = [], [], []
     for wi, w in enumerate(weeks):
@@ -243,7 +205,6 @@ def build(data, today):
                     f'fill="#fff" opacity="{.5 * s:.2f}"/>'
                 )
 
-    # farm: per month, turbines sized/spun by commits + solar arrays lit by activity
     months = {}
     for wi, w in enumerate(weeks):
         for d_str, c in w:
@@ -251,49 +212,48 @@ def build(data, today):
             m["c"] += c
             m["w"].add(wi)
     top_month = max(m["c"] for m in months.values()) or 1
-    farm, meta, labels, turbine_xs = [], [], [], []
+    far_d, near_d, near_y = ridges(random.Random(7))
+
+    # per month: turbines on the near ridge + a block of towers with lit windows
+    towers, lights, turbines, labels = [], [], [], []
     for key, m in months.items():
         if len(m["w"]) < 2:
             continue
         a, b = min(m["w"]), max(m["w"])
         left, right = x0 + a * dx - dx / 2 + 3, x0 + b * dx + dx / 2 - 3
-        mr = random.Random(key)
-        share = math.sqrt(m["c"] / top_month)
         width = right - left
-        meta.append({"c": (left + right) / 2, "w": width, "share": share, "left": left, "right": right})
+        share = math.sqrt(m["c"] / top_month)
+        mr = random.Random(key + "-turb")
         n_turb = 1 if width < 55 else (2 if share > 0.45 else 1)
         for i in range(n_turb):
             cx = left + width * (i + 0.5) / n_turb + mr.uniform(-4, 4)
             blade = 9 + 17 * share * mr.uniform(0.75, 1.0)
-            hub_y = GROUND - (blade + 14 + 26 * share * mr.uniform(0.7, 1.0))
-            farm.append(turbine(cx, hub_y, blade, share, mr))
-            turbine_xs.append(cx)
+            base = near_y(cx)
+            hub_y = base - (blade + 14 + 26 * share * mr.uniform(0.7, 1.0))
+            turbines.append(turbine(cx, base, hub_y, blade, share, mr))
+        mc = random.Random(key)
+        n = max(1, min(4, round(width / 26)))
+        cuts = sorted(mc.uniform(left + 12, right - 12) for _ in range(n - 1))
+        edges = [left, *cuts, right]
+        for i in range(n):
+            tl, tr = edges[i] + 1.5, edges[i + 1] - 1.5
+            h = 16 + 50 * share * mc.uniform(0.55, 1.0) + mc.uniform(0, 6)
+            ty = GROUND - h
+            towers.append(f'<rect x="{tl:.1f}" y="{ty:.1f}" width="{tr - tl:.1f}" height="{h:.1f}" fill="#0b1020"/>')
+            towers.append(f'<rect x="{tl:.1f}" y="{ty:.1f}" width="{tr - tl:.1f}" height="1" fill="#2a3758" opacity=".8"/>')
+            if mc.random() < 0.35 and h > 40:
+                towers.append(f'<rect x="{(tl + tr) / 2 - .6:.1f}" y="{ty - 9:.1f}" width="1.2" height="9" fill="#2a3758"/>')
+                towers.append(f'<circle cx="{(tl + tr) / 2:.1f}" cy="{ty - 9:.1f}" r="1.4" fill="#ff5a5a">'
+                              f'<animate attributeName="opacity" values="1;.15;1" dur="{mc.uniform(1.6, 3):.1f}s" repeatCount="indefinite"/></circle>')
+            cols = int((tr - tl - 4) // 6)
+            rows = int((h - 8) // 8)
+            for cy_ in range(rows):
+                for cx_ in range(cols):
+                    if mc.random() < 0.06 + 0.7 * share:
+                        wx, wy = tl + 3 + cx_ * 6, ty + 6 + cy_ * 8
+                        lights.append(f'<rect x="{wx:.1f}" y="{wy:.1f}" width="2.4" height="3.2" opacity="{mc.uniform(.45, .95):.2f}"/>')
         mname = date.fromisoformat(key + "-01").strftime("%b")
         labels.append(text(MONO, mname.upper(), (left + right) / 2, GROUND + 22, 10, "#3e4555", "middle", ls=1))
-    curtains = aurora_sky(meta, random.Random(21))
-
-    # collection line: poles + sagging wires from the farm to a small substation
-    turbine_xs.sort()
-    wy = GROUND - 12
-    supports = [turbine_xs[0] - 10] + [(a + b) / 2 for a, b in zip(turbine_xs, turbine_xs[1:])] + [976]
-    grid = []
-    for sx in supports[:-1]:
-        grid.append(f'<line x1="{sx:.1f}" y1="{GROUND}" x2="{sx:.1f}" y2="{wy}" stroke="#22304f" stroke-width="1"/>')
-    for s1, s2 in zip(supports, supports[1:]):
-        grid.append(
-            f'<path d="M{s1:.1f},{wy} Q{(s1 + s2) / 2:.1f},{wy + 4} {s2:.1f},{wy}" '
-            f'fill="none" stroke="#2a3758" stroke-width=".8"/>'
-        )
-    grid.append(
-        f'<line x1="976" y1="{wy}" x2="976" y2="{GROUND - 10}" stroke="#2a3758" stroke-width=".8"/>'
-        f'<rect x="968" y="{GROUND - 10}" width="16" height="10" fill="#0b1020" stroke="#2a3758" stroke-width=".8"/>'
-        f'<circle cx="972" cy="{GROUND - 11}" r="1.2" fill="#55688f"/>'
-        f'<circle cx="980" cy="{GROUND - 11}" r="1.2" fill="#55688f"/>'
-        f'<circle cx="976" cy="{GROUND - 5}" r="1.3" fill="#3ddc97">'
-        f'<animate attributeName="opacity" values="1;.2;1" dur="2s" repeatCount="indefinite"/></circle>'
-    )
-    grid_svg = "".join(grid)
-    labels.append(text(MONO, "GRID", 976, GROUND + 22, 8, "#3e4555", "middle", ls=1))
 
     # legend: star brightness scale, sampled at 1 / mid / peak commits
     mid = max(1, round(best / 2))
@@ -337,15 +297,7 @@ def build(data, today):
       <stop offset="0" stop-color="#03050b"/><stop offset=".7" stop-color="#0a1226"/><stop offset="1" stop-color="#141c38"/></linearGradient>
     <radialGradient id="halo"><stop offset="0" stop-color="#cfe0ff" stop-opacity=".35"/><stop offset="1" stop-color="#cfe0ff" stop-opacity="0"/></radialGradient>
     <radialGradient id="moonglow"><stop offset="0" stop-color="#f3ead2" stop-opacity=".18"/><stop offset="1" stop-color="#f3ead2" stop-opacity="0"/></radialGradient>
-    <radialGradient id="farmglow" cx=".5" cy="1" r=".7"><stop offset="0" stop-color="#3ddc97" stop-opacity=".1"/><stop offset="1" stop-color="#3ddc97" stop-opacity="0"/></radialGradient>
-    <linearGradient id="aurora" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#d86a9a" stop-opacity="0"/><stop offset=".25" stop-color="#7aa7ff" stop-opacity=".10"/>
-      <stop offset=".55" stop-color="#3ddc97" stop-opacity=".30"/><stop offset=".85" stop-color="#52e0a8" stop-opacity=".42"/>
-      <stop offset="1" stop-color="#3ddc97" stop-opacity="0"/></linearGradient>
-    <radialGradient id="hotspot"><stop offset="0" stop-color="#7ff0c0" stop-opacity=".5"/><stop offset="1" stop-color="#7ff0c0" stop-opacity="0"/></radialGradient>
-    <linearGradient id="cfade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".07" stop-color="#fff"/><stop offset=".93" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-    <mask id="curtainmask"><rect width="{W}" height="{H}" fill="url(#cfade)"/></mask>
-    <linearGradient id="ray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ddc97" stop-opacity="0"/><stop offset=".75" stop-color="#b8ffe3" stop-opacity=".7"/><stop offset="1" stop-color="#b8ffe3" stop-opacity="0"/></linearGradient>
+    <radialGradient id="cityglow" cx=".5" cy="1" r=".7"><stop offset="0" stop-color="#ff9a5a" stop-opacity=".16"/><stop offset="1" stop-color="#ff9a5a" stop-opacity="0"/></radialGradient>
     <linearGradient id="meteor" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient>
     <linearGradient id="groundline" x1="0" x2="1"><stop offset="0" stop-color="#3a4a78" stop-opacity="0"/>
       <stop offset=".5" stop-color="#5a6ea8" stop-opacity=".7"/><stop offset="1" stop-color="#3a4a78" stop-opacity="0"/></linearGradient>
@@ -353,17 +305,19 @@ def build(data, today):
   <g clip-path="url(#frame)">
     <rect width="{W}" height="{H}" fill="url(#night)"/>
     {starfield(rng, 90)}
-    <rect y="180" width="{W}" height="{GROUND - 180}" fill="url(#farmglow)"/>
-    {text(SERIF_I, "a year of commits, as northern lights", 44, 66, 27, INK, italic=True)}
-    {text(MONO, "one star per day · brighter = busier · taller aurora = busier months", 44, 90, 11.5, FAINT)}
+    <rect y="180" width="{W}" height="{GROUND - 180}" fill="url(#cityglow)"/>
+    {text(SERIF_I, "a year of commits, over ridge and skyline", 44, 66, 27, INK, italic=True)}
+    {text(MONO, "one star per day · brighter = busier · faster turbines = busier months", 44, 90, 11.5, FAINT)}
     {"".join(stats_svg)}
-    {curtains}
     {legend}
     <g fill="#cddcff">{"".join(dust)}</g>
     {"".join(halos)}{"".join(stars)}
     {meteor}
-    {"".join(farm)}
-    {grid_svg}
+    <path d="{far_d}" fill="#16203c" stroke="#4a5a94" stroke-opacity=".25" stroke-width=".8"/>
+    <path d="{near_d}" fill="#111b36" stroke="#3a4a78" stroke-opacity=".5" stroke-width=".8"/>
+    {"".join(turbines)}
+    {"".join(towers)}
+    <g fill="#ffd27a">{"".join(lights)}</g>
     <rect x="0" y="{GROUND}" width="{W}" height="{H - GROUND}" fill="#05070d"/>
     <rect x="0" y="{GROUND}" width="{W}" height="1" fill="url(#groundline)"/>
     {"".join(labels)}
@@ -371,7 +325,7 @@ def build(data, today):
   </g>
   <rect x=".5" y=".5" width="{W - 1}" height="{H - 1}" rx="20" fill="none" stroke="#fff" stroke-opacity=".08"/>
 """
-    title = f"{data['total']:,} contributions in the last year, drawn as northern lights over a wind farm"
+    title = f"{data['total']:,} contributions in the last year, drawn as a wind farm on the ridge above a night city"
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img">'
         f"<title>{esc(title)}</title>{body}</svg>\n"

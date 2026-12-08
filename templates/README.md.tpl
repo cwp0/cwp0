@@ -42,7 +42,7 @@
 
 ### 🔍 My contribution activity in the past year...
 <a href="https://github.com/cwp0/">
-  <img width="100%" src="assets/energy.svg" alt="a year of commits, drawn as northern lights over a wind farm" />
+  <img width="100%" src="assets/energy.svg" alt="a year of commits, drawn as a wind farm on the ridge above a night city" />
 </a>
 
 <a href="https://xclient.info/s/c/dev/" >
