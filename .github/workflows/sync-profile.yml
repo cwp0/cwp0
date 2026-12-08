@@ -24,14 +24,20 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 scripts/sync_active_projects.py
 
+      - name: Build contribution banner
+        env:
+          GITHUB_USERNAME: ${{ github.repository_owner }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/build_banner.py
+
       - name: Commit and push
         run: |
-          if git diff --quiet; then
+          git add README.md templates/README.md.tpl assets/energy.svg
+          if git diff --cached --quiet; then
             echo "No changes to commit"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add README.md templates/README.md.tpl
-          git commit -m "chore(profile): sync active projects"
+          git commit -m "chore(profile): sync active projects and contribution banner"
           git push
