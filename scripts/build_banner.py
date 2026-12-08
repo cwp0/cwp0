@@ -226,7 +226,7 @@ def turbine(cx, base_y, hub_y, blade, share, rng):
     beacon = ""
     if blade > 20 and rng.random() < 0.5:
         beacon = (
-            f'<circle cx="{cx:.1f}" cy="{hub_y - blade - 3:.1f}" r="1.3" fill="#ff5a5a">'
+            f'<circle cx="{cx:.1f}" cy="{hub_y:.1f}" r="1.1" fill="#ff5a5a">'
             f'<animate attributeName="opacity" values="1;.15;1" dur="{rng.uniform(1.6, 3):.1f}s" '
             f'repeatCount="indefinite"/></circle>'
         )
@@ -391,7 +391,7 @@ def build(data, today):
     {"".join(turbines)}
     {"".join(towers)}
     <g fill="#ffd27a">{"".join(lights)}</g>
-    {pylon(966)}
+    {pylon(982)}
     <rect x="0" y="{GROUND}" width="{W}" height="{H - GROUND}" fill="#05070d"/>
     <rect x="0" y="{GROUND}" width="{W}" height="1" fill="url(#groundline)"/>
     {"".join(labels)}
