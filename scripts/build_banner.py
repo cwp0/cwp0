@@ -223,14 +223,7 @@ def turbine(cx, base_y, hub_y, blade, share, rng):
         f'{"".join(blades)}</g>'
         f'<circle r="1.8" fill="#cddcff"/></g>'
     )
-    beacon = ""
-    if blade > 20 and rng.random() < 0.5:
-        beacon = (
-            f'<circle cx="{cx:.1f}" cy="{hub_y:.1f}" r="1.1" fill="#ff5a5a">'
-            f'<animate attributeName="opacity" values="1;.15;1" dur="{rng.uniform(1.6, 3):.1f}s" '
-            f'repeatCount="indefinite"/></circle>'
-        )
-    return pole + rotor + beacon
+    return pole + rotor
 
 
 def build(data, today):
