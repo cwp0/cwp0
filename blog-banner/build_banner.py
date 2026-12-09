@@ -6,11 +6,14 @@ ecosystem clusters (Java / Python / AI agents at center / frontend),
 no mascot and no captions — logos only, like the reference Go banner.
 All logos are vendored under icons/ (devicon v2.16.0 originals,
 simple-icons 13.21.0/15.6.0 marks, official Qoder/Manus/Qwen assets).
-Placement is a seeded jittered grid packed to near-touching: every
-cell filled, rotated-rectangle SAT tests with a 1.5px gap keep logos
-just kissing without overlap, like the reference band.
+Placement is a hierarchical organic mosaic: anchored heroes, tiered
+adaptive sizing, grow/settle relaxation, rotated-rectangle SAT tests
+with a 2.5px gap. Optional layout.json (key -> cx/cy/rot/size) pins
+manual placements from the showcase editor; pinned logos are seeded
+first and never moved or resized by the packer.
 """
 import base64
+import json
 import math
 import random
 import re
@@ -18,6 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 ICONS = ROOT / "icons"
+LAYOUT_FILE = ROOT / "layout.json"
 W, H = 2000, 400
 GOLD = "#C9A227"
 rng = random.Random(20261209)
@@ -198,11 +202,20 @@ ANCHORS = {
 }
 
 
+def aspect(l):
+    key, fname, kind, fill, tile, wide, zone = l
+    vb, _ = logo_markup(key, fname, kind, fill, tile, 80)
+    nums = [float(v) for v in vb.split()]
+    ar = nums[2] / nums[3]
+    return (ar, 1.0) if ar >= 1 else (1.0, 1.0 / ar)
+
+
 def scatter():
     boxes = []
     aabbs = []
     entries = []
     gap = 2.5
+    layout = json.loads(LAYOUT_FILE.read_text()) if LAYOUT_FILE.exists() else {}
 
     def free(cs, bb):
         for cb, ab in zip(boxes, aabbs):
@@ -240,10 +253,7 @@ def scatter():
         key, fname, kind, fill, tile, wide, zone = l
         sc = ZONES[zone]["s"]
         cap, mins = cap * sc, mins * sc
-        vb, _ = logo_markup(key, fname, kind, fill, tile, 80)
-        nums = [float(v) for v in vb.split()]
-        ar = nums[2] / nums[3]
-        w0, h0 = (ar, 1.0) if ar >= 1 else (1.0, 1.0 / ar)
+        w0, h0 = aspect(l)
         rot = rng.uniform(-8, 8) if wide else rng.uniform(-18, 18)
         if key in ANCHORS and not gz:
             ax, ay, arot, asz = ANCHORS[key]
@@ -272,6 +282,23 @@ def scatter():
         return dict(meta=l, zone=zone, cx=cx, cy=cy, rot=rot, w0=w0, h0=h0,
                     size=s, capg=cap * grow, cs=cs, bb=bb)
 
+    # manual placements from layout.json win outright: seed their boxes first
+    # so auto placement packs around them, and never move or resize them.
+    for l in LOGOS:
+        ov = layout.get(l[0])
+        if not ov:
+            continue
+        w0, h0 = aspect(l)
+        cx, cy, rot, s = ov["cx"], ov["cy"], ov["rot"], ov["size"]
+        cs = corners(cx, cy, s * w0 + 2 * gap, s * h0 + 2 * gap, rot)
+        xs, ys = [p[0] for p in cs], [p[1] for p in cs]
+        bb = (min(xs), min(ys), max(xs), max(ys))
+        e = dict(meta=l, zone=l[6], cx=cx, cy=cy, rot=rot, w0=w0, h0=h0,
+                 size=s, capg=s, cs=cs, bb=bb, fixed=True)
+        boxes.append(cs)
+        aabbs.append(bb)
+        entries.append(e)
+
     ordered = []
     for (keys, cap, mins), grow in zip(TIERS, (1.06, 1.22, 1.30)):
         members = [l for l in LOGOS if l[0] in keys]
@@ -282,6 +309,8 @@ def scatter():
     ordered += [(l, 66, 36, 1.45) for l in small]
 
     for l, cap, mins, grow in ordered:
+        if l[0] in layout:
+            continue
         e = place(l, cap, mins, grow)
         if not e:
             e = place(l, cap, mins * 0.7, grow, tries=90)
@@ -298,6 +327,8 @@ def scatter():
     for _ in range(2):
         rng.shuffle(entries)
         for e in entries:
+            if e.get("fixed"):
+                continue
             boxes.remove(e["cs"])
             aabbs.remove(e["bb"])
             s = max_size(e["cx"], e["cy"], e["w0"], e["h0"], e["rot"], e["size"], e["capg"])
@@ -310,6 +341,8 @@ def scatter():
     # settle: nudge centres toward voids when that buys a larger fit, then swell again
     rng.shuffle(entries)
     for e in entries:
+        if e.get("fixed"):
+            continue
         boxes.remove(e["cs"])
         aabbs.remove(e["bb"])
         best = (e["size"], e["cx"], e["cy"])
@@ -325,6 +358,8 @@ def scatter():
         aabbs.append(e["bb"])
     rng.shuffle(entries)
     for e in entries:
+        if e.get("fixed"):
+            continue
         boxes.remove(e["cs"])
         aabbs.remove(e["bb"])
         s = max_size(e["cx"], e["cy"], e["w0"], e["h0"], e["rot"], e["size"], e["capg"])
@@ -343,7 +378,8 @@ def scatter():
         cx, cy, rot = e["cx"], e["cy"], e["rot"]
         placed.append(
             f'<g class="lg" data-key="{key}" data-zone="{zone}" data-cx="{cx:.1f}" data-cy="{cy:.1f}" '
-            f'data-rot="{rot:.1f}" data-w="{w:.1f}" data-h="{h:.1f}" '
+            f'data-rot="{rot:.1f}" data-size="{s:.1f}" data-w0="{e["w0"]:.4f}" data-h0="{e["h0"]:.4f}" '
+            f'data-w="{w:.1f}" data-h="{h:.1f}" '
             f'transform="translate({cx:.1f},{cy:.1f}) rotate({rot:.1f}) translate({-w/2:.1f},{-h/2:.1f})">'
             f'<svg width="{w:.1f}" height="{h:.1f}" viewBox="{vb}" preserveAspectRatio="xMidYMid meet" overflow="visible">{body}</svg></g>')
     return placed
@@ -357,8 +393,10 @@ def main():
         o = rng.uniform(0.15, 0.75)
         stars.append(f'<circle class="st" data-i="{i}" cx="{x:.1f}" cy="{y:.1f}" r="{r:.2f}" fill="#FFFFFF" opacity="{o:.2f}"/>')
 
-    placed = scatter()
+    # circuits are drawn before scatter so the background never depends on
+    # how many logos the packer places (layout.json edits keep it stable)
     cir_l, cir_r = circuits('left'), circuits('right')
+    placed = scatter()
     svg = f'''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="ui-monospace,Menlo,Consolas,monospace">
 <defs>
 <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
