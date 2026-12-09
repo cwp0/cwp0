@@ -10,16 +10,6 @@
   <img align="center" src="https://readme-typing-svg.demolab.com?font=Fira+Code&pause=1000&width=600&lines=Feeling%20the%20World...%20%20%20%20Coding%20the%20World...&center=true&size=24" alt="Typing SVG" />
 </a>
 
-### 🧑‍💻 About me...
-- 🎓 Education:
-    - 2018 - 2022 · [NJUST](https://www.njust.edu.cn/) · New Energy Science and Engineering
-        - 🔬 wind power generation & photovoltaic power generation
-    - 2022 - 2025 · [NJUST](https://www.njust.edu.cn/) · Software Engineering
-        - 🔬 cloud computing & mobile edge computing, distributed & multi-agent reinforcement learning
-- 💼 Work experience:
-    - 2025.06 - 2026.12 · [Alibaba Group](https://www.alibabagroup.com/) · AI Agent Full Stack Developer
-    - 2026.12 - now     · [Trip.com Group](https://www.trip.com/) · AI Agent Full Stack Developer
-
 ### 🌱 I'm currently interested in and learning...
 - 🤖 AI Agent Development
 - 🧠 LLM Fundamentals & Post-training
@@ -40,6 +30,16 @@
 - [feat: Use PKCE to obtain token.](https://github.com/casdoor/casdoor-react-native-sdk/pull/3) on [casdoor/casdoor-react-native-sdk](https://github.com/casdoor/casdoor-react-native-sdk) (3 years ago)
 - [feat: add casdoor web login.](https://github.com/casdoor/casdoor-authenticator/pull/6) on [casdoor/casdoor-authenticator](https://github.com/casdoor/casdoor-authenticator) (3 years ago)
 - [feat: add item edit and delete features, add item logo](https://github.com/casdoor/casdoor-authenticator/pull/4) on [casdoor/casdoor-authenticator](https://github.com/casdoor/casdoor-authenticator) (3 years ago)
+
+### 🧑‍💻 About me...
+- 🎓 Education:
+    - 2018 - 2022 · [NJUST](https://www.njust.edu.cn/) · New Energy Science and Engineering
+        - 🔬 wind power generation & photovoltaic power generation
+    - 2022 - 2025 · [NJUST](https://www.njust.edu.cn/) · Software Engineering
+        - 🔬 cloud computing & mobile edge computing, distributed & multi-agent reinforcement learning
+- 💼 Work experience:
+    - 2025.06 - 2026.12 · [Alibaba Group](https://www.alibabagroup.com/) · AI Agent Full Stack Developer
+    - 2026.12 - now     · [Trip.com Group](https://www.trip.com/) · AI Agent Full Stack Developer
 
 ### 🔍 My contribution activity in the past year...
 <a href="https://github.com/cwp0/">
