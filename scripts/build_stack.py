@@ -235,7 +235,7 @@ def icon_at(slug, color):
         return (f'<svg x="0" y="0" width="20" height="20.4" viewBox="13 3 10 10.2">'
                 f'{icon_el(slug, color)}</svg>')
     if slug == "grpc":
-        return (f'<svg x="0" y="0" width="20" height="20" viewBox="0 38.25 38.25 19.25">'
+        return (f'<svg x="0" y="0" width="20" height="20" viewBox="0 38.03 38.31 17.74">'
                 f'{icon_el(slug, color)}</svg>')
     return icon_el(slug, color)
 
