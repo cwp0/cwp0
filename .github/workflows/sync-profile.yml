@@ -39,13 +39,20 @@ jobs:
       - name: Commit and push
         run: |
           git add README.md templates/README.md.tpl assets/energy.svg assets/stack.svg
+          msg="chore(profile): sync active projects and contribution banner"
           if git diff --cached --quiet; then
-            echo "No changes to commit"
-            exit 0
+            age=$(( ($(date +%s) - $(git log -1 --format=%ct)) / 86400 ))
+            if [ "$age" -lt 50 ]; then
+              echo "No changes to commit (last commit ${age}d ago)"
+              exit 0
+            fi
+            date -u +%Y-%m-%dT%H:%M:%SZ > .github/heartbeat.txt
+            git add .github/heartbeat.txt
+            msg="chore(profile): keep-alive heartbeat (${age}d since last commit)"
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore(profile): sync active projects and contribution banner"
+          git commit -m "$msg"
           for i in 1 2 3; do
             if git pull --rebase origin master && git push; then
               exit 0
